@@ -16,7 +16,7 @@ jobs:
   release-please:
     name: Release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write # 建 release commit / tag / GitHub Release
       pull-requests: write # 开 Release PR
@@ -47,6 +47,16 @@ jobs:
         if: ${{ steps.release.outputs.release_created }}
       # 发布前再跑一遍完整校验，避免把红着的代码发出去
       - run: pnpm run check
+        if: ${{ steps.release.outputs.release_created }}
+      - run: pnpm run lint
+        if: ${{ steps.release.outputs.release_created }}
+      - run: pnpm run lint:pack
+        if: ${{ steps.release.outputs.release_created }}
+      - run: pnpm run check:pack
+        if: ${{ steps.release.outputs.release_created }}
+      - run: npm install --global @deepseek-ai/dsh@0.3.0-rc.3
+        if: ${{ steps.release.outputs.release_created }}
+      - run: pnpm run smoke:dsh
         if: ${{ steps.release.outputs.release_created }}
       # 这里不用再显式 build：package.json 的 prepack 会在 pack 前执行
       # `pnpm run build`，重复一次只是浪费时间。
