@@ -1,0 +1,21 @@
+# dsh-tool-gitbash — a local Git Bash tool for Windows that replaces the host's
+# pwsh shell tool while it is available and mirrors the official bash tool's
+# background-job and sandbox-escalation behavior. Install this directory as a
+# local bundle in DSH (Plugins > Add plugin).
+- insert:
+    - id: dsh-tool-gitbash
+      name: dsh-tool-gitbash
+      config:
+        # Optional: explicit absolute path to a Git Bash executable (for
+        # example 'C:\Program Files\Git\bin\bash.exe'). Omit to auto-detect
+        # Git for Windows from PATH and well-known install locations.
+        # bashPath: 'C:\Program Files\Git\bin\bash.exe'
+        hidePwsh: true
+        defaultTimeoutMs: 120000
+        maxTimeoutMs: 600000
+        # Advertise run_in_background and register calls with ctx.jobs when
+        # the host provides a jobs registry (with @deepseek-ai/dsh-tool-jobs).
+        enableRunInBackground: true
+        # With a jobs registry, move a foreground call to the background on
+        # timeout instead of killing it.
+        promoteOnTimeout: true

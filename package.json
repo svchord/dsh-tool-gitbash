@@ -1,0 +1,72 @@
+{
+  "name": "dsh-tool-gitbash",
+  "version": "0.2.0",
+  "description": "A local Git Bash bash tool for DSH on Windows with official background jobs, timeout promotion and sandbox escalation, while hiding the official pwsh tools.",
+  "icon": "./icon.svg",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib",
+    "src",
+    "tsdown.config.ts",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svchord/dsh-tool-gitbash.git"
+  },
+  "homepage": "https://github.com/svchord/dsh-tool-gitbash#readme",
+  "bugs": {
+    "url": "https://github.com/svchord/dsh-tool-gitbash/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "git-bash",
+    "windows"
+  ],
+  "engines": {
+    "node": ">=22.18.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "watch": "tsdown --watch",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsdown && node --test",
+    "check": "tsc -p tsconfig.json && tsdown && node --test",
+    "prepack": "pnpm run build",
+    "prepare": "husky",
+    "commitlint": "commitlint --from origin/main --to HEAD --verbose"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "@types/node": "^22.20.1",
+    "husky": "^9.1.7",
+    "tsdown": "0.23.10",
+    "typescript": "^5.9.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

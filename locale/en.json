@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git Bash",
+    "description": "Adds a local Git Bash bash tool on Windows with official-style background jobs, timeout promotion and sandbox escalation, and hides the official pwsh tools while it is available."
+  }
+}
