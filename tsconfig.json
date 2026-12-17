@@ -10,6 +10,7 @@
     "noImplicitOverride": true,
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,
     "noEmit": true
   },

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git Bash",
+    "description": "Añade una herramienta bash local de Git Bash en Windows con trabajos en segundo plano, promoción por tiempo de espera y escalada de sandbox al estilo oficial, y oculta las herramientas oficiales de pwsh mientras esté disponible."
+  }
+}

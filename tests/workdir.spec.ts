@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { WorkdirError, sessionWorkdir } from '../src/index.ts'
+import { WorkdirError, sessionWorkdir } from '../src/workdir.ts'
 
 describe('session workdir', () => {
   it('sessionWorkdir falls back to the session workspace for omitted or blank workdir', () => {

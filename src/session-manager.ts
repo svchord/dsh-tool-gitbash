@@ -14,8 +14,17 @@
  *   3. system-prompt/assemble removes the static `tool:pwsh` guidance sections
  *      that would otherwise still be rendered from the host's prompt plugin.
  */
-import { HIDDEN_SHELL_SECTIONS, HIDDEN_SHELL_TOOLS, SANDBOX_MODES } from './constants.js'
-import { errorMessage } from './execution.js'
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-jobs'
+import type {} from '@deepseek-ai/dsh-sandbox'
+import { SANDBOX_MODES } from '@deepseek-ai/dsh-sandbox-policy'
+import type {} from '@deepseek-ai/dsh-sandbox-policy'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import type {} from '@deepseek-ai/dsh-tools'
+import { HIDDEN_SHELL_SECTIONS, HIDDEN_SHELL_TOOLS } from './constants.ts'
+import { errorMessage } from './execution.ts'
+import type { Config } from './index.ts'
 
 interface SessionEntry {
   agent: any
@@ -63,17 +72,16 @@ function agentLabel(agent: any): string {
 }
 
 export interface MountSessionBashOptions {
-  config: Record<string, any>
+  config: Config
   definitionFor?: (capabilities: any) => any
   definition?: any
 }
 
-export function mountSessionBash(ctx: any, { config, definitionFor, definition }: MountSessionBashOptions): void {
+export function mountSessionBash(ctx: Context, { config, definitionFor, definition }: MountSessionBashOptions): void {
   const makeDefinition = typeof definitionFor === 'function' ? definitionFor : () => definition
-  const logger = ctx?.logger
   const warn = (message: string): void => {
     try {
-      logger?.warn?.('dsh-tool-gitbash: ' + message)
+      ctx.logger.warn('dsh-tool-gitbash: ' + message)
     } catch {
       // logging must never fail the plugin
     }

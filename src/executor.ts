@@ -5,22 +5,26 @@
  * settlement facts, and the process handle consumed by the jobs adapter.
  */
 import {
-  adaptElectronRunner,
   classifyRunnerFailure,
-  errorMessage,
   isRunnerSpawnFailure,
-  matchesDenial,
+  matchesSignature,
+  SandboxUnavailableError,
+} from '@deepseek-ai/dsh-sandbox'
+import type { ConfinedArgv, RunnerFailureRule, SandboxEnforcement, SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import { SANDBOX_MODES } from '@deepseek-ai/dsh-sandbox-policy'
+import { clampTimeout, deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
+import {
+  adaptElectronRunner,
+  errorMessage,
   shellEnvOverrides,
-} from './execution.js'
+} from './execution.ts'
 import {
   DEFAULT_MAX_TIMEOUT_MS,
   DEFAULT_TIMEOUT_MS,
   GRACE_MS,
   MAX_OUTPUT_BYTES,
   MAX_SPILL_BYTES,
-  SANDBOX_MODES,
-} from './constants.js'
-import { SandboxUnavailableError } from './errors.js'
+} from './constants.ts'
 
 interface StreamRead {
   text: string
@@ -59,14 +63,14 @@ interface ResolveRequest {
   stdin?: unknown
   env?: Record<string, string | undefined> | undefined
   dshEnv?: Record<string, string | undefined> | undefined
-  sandboxPolicy?: { mode?: string; [key: string]: unknown } | undefined
+  sandboxPolicy?: SandboxExecutionPolicy | undefined
 }
 
 interface ConfinementFacts {
-  mode: string
-  enforcement: 'full' | 'partial'
+  mode: SandboxMode
+  enforcement: SandboxEnforcement
   denialSignatures: readonly string[]
-  runnerFailureRules: readonly unknown[]
+  runnerFailureRules: readonly RunnerFailureRule[]
   runnerProgram: string
   workdir: string
 }
@@ -134,11 +138,7 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
   const graceMs = config.graceMs ?? GRACE_MS
 
   function resolve(request: ResolveRequest) {
-    const requested = request.timeoutMs === undefined ? defaultTimeoutMs : request.timeoutMs
-    if (!Number.isFinite(requested) || requested <= 0) {
-      throw new RangeError(`timeoutMs must be a positive finite number, got ${JSON.stringify(request.timeoutMs)}`)
-    }
-    const timeoutMs = Math.min(requested, maxTimeoutMs)
+    const timeoutMs = clampTimeout(request.timeoutMs, defaultTimeoutMs, maxTimeoutMs, 'git-bash: request.timeoutMs')
     return {
       command: request.command,
       workdir: request.workdir ?? process.cwd(),
@@ -155,30 +155,24 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
 
   async function execute(spec: any): Promise<ProcessHandle> {
     const policy = spec.sandboxPolicy
-    const mode = policy?.mode
-    if (policy === undefined || typeof mode !== 'string' || !SANDBOX_MODES.includes(mode)) {
+    const rawMode = policy?.mode
+    if (policy === undefined || typeof rawMode !== 'string' || !SANDBOX_MODES.includes(rawMode as SandboxMode)) {
       throw new Error('EXECUTOR_UNAVAILABLE: an authoritative sandbox policy is unavailable; no command executed.')
     }
+    const mode = rawMode as SandboxMode
     const confined = mode !== 'danger-full-access'
 
     let spawnSignal: AbortSignal | undefined
     let classify: () => { timedOut: boolean; aborted: boolean }
     let disarm = (): void => {}
-    let timeoutController: AbortController | undefined
-    let timedOutFlag = false
     if (spec.onExpiry === 'kill') {
-      timeoutController = new AbortController()
-      const timer = setTimeout(() => {
-        timedOutFlag = true
-        const error = new Error(`timed out after ${spec.timeoutMs}ms`) as Error & { code: string }
-        error.code = 'BASH_TIMEOUT'
-        timeoutController!.abort(error)
-      }, spec.timeoutMs)
-      spawnSignal = spec.signal === undefined
-        ? timeoutController.signal
-        : AbortSignal.any([spec.signal, timeoutController.signal])
-      classify = () => ({ timedOut: timedOutFlag, aborted: spawnSignal!.aborted && !timedOutFlag })
-      disarm = () => clearTimeout(timer)
+      const d = deadline(spec.signal, spec.timeoutMs, 'BASH_TIMEOUT')
+      spawnSignal = d.signal
+      classify = () => {
+        const timedOut = timeoutOf(d.signal, 'BASH_TIMEOUT') !== undefined
+        return { timedOut, aborted: d.signal.aborted && !timedOut }
+      }
+      disarm = () => { d[Symbol.dispose]() }
     } else {
       spawnSignal = spec.signal
       classify = () => ({ timedOut: false, aborted: spec.signal?.aborted === true })
@@ -204,7 +198,7 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
               if (typeof sandbox?.confine !== 'function') {
                 throw new SandboxUnavailableError(mode, 'the confinement service is unavailable')
               }
-              const prepared = await sandbox.confine([bash.file, '-c', spec.command], { ...policy, mode }, signal)
+              const prepared = await sandbox.confine([bash.file, '-c', spec.command], { ...policy, mode }, signal) as ConfinedArgv
               signal.throwIfAborted()
               if (prepared === null || typeof prepared !== 'object'
                 || !Array.isArray(prepared.argv) || prepared.argv.length === 0
@@ -217,7 +211,7 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
                 enforcement: prepared.enforcement,
                 denialSignatures: Array.isArray(prepared.denialSignatures) ? prepared.denialSignatures : [],
                 runnerFailureRules: Array.isArray(prepared.runnerFailureRules) ? prepared.runnerFailureRules : [],
-                runnerProgram: prepared.argv[0],
+                runnerProgram: prepared.argv[0]!,
                 workdir: spec.workdir,
               }
               return prepared.argv as string[]
@@ -324,7 +318,7 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
         : classifyRunnerFailure(proc.exitCode, stderr, facts.runnerFailureRules) !== undefined
       proc.sandbox = {
         mode: facts.mode,
-        denied: !runnerFailed && matchesDenial(proc.exitCode, stderr, facts.denialSignatures),
+        denied: !runnerFailed && matchesSignature(proc.exitCode, stderr, facts.denialSignatures),
         enforcement: facts.enforcement,
         ...(runnerFailed ? { runnerFailed: true } : {}),
       }
@@ -412,7 +406,7 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
             ...base,
             sandbox: {
               mode,
-              denied: matchesDenial(base.exitCode, base.stderr.text, confinementFacts.denialSignatures),
+              denied: matchesSignature(base.exitCode, base.stderr.text, confinementFacts.denialSignatures),
               enforcement: confinementFacts.enforcement,
             },
           }

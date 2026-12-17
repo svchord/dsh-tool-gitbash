@@ -1,9 +1,9 @@
 import { defineConfig } from 'tsdown'
 
 /**
- * Builds the Git Bash plugin host bundle as ESM for Node. The source modules
- * are bundled into `lib/index.js`; runtime dependencies are limited to Node
- * built-ins, so nothing needs to stay external.
+ * Builds the Git Bash plugin host bundle as ESM for Node. Official DSH packages
+ * stay external, matching first-party plugins: the host supplies them through
+ * the installation's module table and peer dependencies.
  */
 export default defineConfig([
   {
@@ -15,7 +15,9 @@ export default defineConfig([
     outDir: 'lib',
     fixedExtension: false,
     dts: false,
+    sourcemap: true,
     clean: true,
+    deps: { neverBundle: [/^@deepseek-ai\//] },
     report: false,
   },
 ])

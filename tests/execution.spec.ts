@@ -1,15 +1,13 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
+import { classifyRunnerFailure, isRunnerSpawnFailure, matchesSignature as matchesDenial } from '@deepseek-ai/dsh-sandbox'
 import {
   adaptElectronRunner,
-  classifyRunnerFailure,
   collectStream,
-  isRunnerSpawnFailure,
-  matchesDenial,
   sameAuthority,
   shellEnvOverrides,
-} from '../src/index.ts'
+} from '../src/execution.ts'
 
 describe('execution helpers', () => {
   it('shellEnvOverrides returns only terminal overrides plus explicit shell env', () => {

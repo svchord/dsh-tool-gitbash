@@ -2,28 +2,29 @@ import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import os from 'node:os'
 import {
-  BACKGROUND_UNAVAILABLE,
-  ESCALATION_TARGETS,
-  OUTPUT_SCHEMA,
   SandboxEscalationError,
   SandboxUnavailableError,
-  ToolArgsError,
-  ToolContextUnavailableError,
+  ESCALATION_TARGETS,
   approveEscalation,
+  escalationHintMarker,
+  sandboxDenialMarker,
+  validateEscalationArgs,
+} from '@deepseek-ai/dsh-sandbox'
+import { parseExitStatus } from '@deepseek-ai/dsh-shell'
+import { ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import {
+  BACKGROUND_UNAVAILABLE,
+  OUTPUT_SCHEMA,
   buildParameters,
   canonicalBashResult,
   createBashTool,
-  escalationHintMarker,
-  parseExitStatus,
   presentBashCall,
   presentBashResult,
   renderJobRead,
   renderPromoted,
   renderResult,
-  sandboxDenialMarker,
   validateBashArgs,
-  validateEscalationArgs,
-} from '../src/index.ts'
+} from '../src/bash-tool.ts'
 
 const BASH_FILE = 'C:\\Program Files\\Git\\bin\\bash.exe'
 const WORKSPACE = os.tmpdir()
@@ -327,8 +328,14 @@ describe('bash tool', () => {
     assert.match(def.parameters.properties.timeoutMs.description, /kills the command on expiry/)
     assert.equal(def.parameters.properties.run_in_background, undefined)
     assert.equal(def.parameters.properties.sandbox_permissions, undefined)
-    assert.deepEqual(def.output.schema, OUTPUT_SCHEMA)
-    assert.equal(def.output.schema.oneOf.length, 3)
+    assert.equal(OUTPUT_SCHEMA.oneOf.length, 3)
+    assert.deepEqual(def.output.schema.oneOf.map(branch => branch.required), [
+      ['kind', 'jobId', 'cwd'],
+      ['kind', 'cwd', 'jobId', 'timeoutMs', 'output'],
+      ['kind', 'cwd', 'exitCode', 'signal', 'timedOut', 'aborted', 'timeoutMs', 'stdout', 'stderr'],
+    ])
+    assert.deepEqual(def.output.schema.oneOf[2].properties.stdout.required, ['text', 'truncated'])
+    assert.deepEqual(def.output.schema.oneOf[2].properties.sandbox.required, ['mode', 'denied'])
     assert.deepEqual(def.guidance, {
       order: 'TOOL_BASH',
       text: 'Check the [exit code: N] marker on every bash result; investigate failures before moving on.',
@@ -352,10 +359,11 @@ describe('bash tool', () => {
 
   it('buildParameters omits background and escalation keys when absent', () => {
     const schema = buildParameters()
-    assert.equal(schema.properties.run_in_background, undefined)
-    assert.equal(schema.properties.sandbox_permissions, undefined)
-    assert.equal(schema.properties.justification, undefined)
-    assert.deepEqual(schema.required, ['description', 'command'])
+    assert.equal(schema.description.required, true)
+    assert.equal(schema.command.required, true)
+    assert.equal(schema.run_in_background, undefined)
+    assert.equal(schema.sandbox_permissions, undefined)
+    assert.equal(schema.justification, undefined)
   })
 
   it('validateBashArgs mirrors official value and argument-group checks', () => {
@@ -552,7 +560,7 @@ describe('bash tool', () => {
     const pending = harness.definition.execute({ description: 'Wait', command: 'sleep 9' }, { ...EXEC, signal: abort.signal })
     await sleep(10)
     abort.abort()
-    await assert.rejects(pending, error => error.name === 'AbortError' && error.code === 'TOOL_ABORTED' && error.message === 'tool call aborted')
+    await assert.rejects(pending, error => error.name === 'AbortError' && error.code === 'ABORTED' && error.message === 'tool call aborted')
   })
 
   // ---- jobs: background, promotion, limits ----------------------------------

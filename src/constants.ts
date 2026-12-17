@@ -19,8 +19,6 @@ export const BASH_TOOL_NAME = 'bash'
 export const HIDDEN_SHELL_TOOLS: readonly string[] = Object.freeze(['pwsh', 'pwsh_persistent', 'bash_persistent'])
 export const HIDDEN_SHELL_SECTIONS: readonly string[] = Object.freeze(HIDDEN_SHELL_TOOLS.map(name => `tool:${name}`))
 
-export const SANDBOX_MODES: readonly string[] = Object.freeze(['read-only', 'workspace-write', 'danger-full-access'])
-
 export const DEFAULT_TIMEOUT_MS = 120_000
 export const DEFAULT_MAX_TIMEOUT_MS = 600_000
 export const MAX_TIMEOUT_LIMIT = 2_147_483_647
@@ -38,11 +36,3 @@ export const TOOL_ARGS: readonly string[] = Object.freeze([
   'justification',
 ])
 
-/** Model-facing environment overrides; explicit DSH_* values win over these. */
-export const ENV_OVERRIDES: Readonly<Record<string, string>> = Object.freeze({
-  NO_COLOR: '1',
-  TERM: 'dumb',
-  PAGER: 'cat',
-  GIT_PAGER: 'cat',
-  LC_MESSAGES: 'C',
-})

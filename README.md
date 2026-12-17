@@ -28,26 +28,27 @@
 ```
 dsh-tool-gitbash/
 ├── src/
-│   ├── index.ts            # 插件入口：name + normalizeConfig() + apply()
+│   ├── index.ts            # 插件入口：name、inject、Config schema 与 apply(ctx, config)
 │   ├── constants.ts        # 工具名、隐藏目标、超时与输出上限
 │   ├── git-bash.ts         # Git Bash 路径解析（跳过 WSL launcher）
 │   ├── workdir.ts          # Windows / MSYS 工作目录归一化
-│   ├── execution.ts        # 环境变量、沙箱失败/拒绝分类、提权与退出状态辅助
-│   ├── errors.ts           # 官方等价错误类型（ToolArgsError、SandboxUnavailableError 等）
+│   ├── execution.ts        # 环境变量补充 + 复用官方沙箱/退出状态/提权辅助
 │   ├── executor.ts         # Git Bash 本地执行器（超时/中止、confine、subprocess、沙箱事实）
-│   ├── bash-tool.ts        # 官方对齐的 bash 工具：schema、校验、审批、jobs、渲染/呈现
+│   ├── bash-tool.ts        # 官方 defineTool 对齐的 bash 工具：schema、校验、审批、jobs、渲染/呈现
 │   └── session-manager.ts  # 按 Agent 发布工具、动态变体、三层隐藏与生命周期
 ├── lib/index.js            # tsdown 构建产物（Node ESM bundle）
-├── tests/                  # Vitest 单元测试（*.spec.ts）
+├── lib/types/              # tsc 生成的声明文件与声明 sourcemap
+├── tests/                  # Vitest 单元测试与真实 Cordis Context 集成测试（*.spec.ts）
 ├── .github/workflows/      # CI、PR 标题校验、release-please 发布
 ├── .husky/                 # commitlint / pre-push 钩子
 ├── cordis.patch.yml        # bundle 配置补丁（默认配置项）
 ├── package.json            # DSH bundle 元数据（engines.dsh: ^0.3.0-rc.3）
-├── tsconfig.json
+├── tsconfig.json           # 源码/类型检查配置
+├── tsconfig.types.json     # 声明产物配置（lib/types）
 ├── tsdown.config.ts
 ├── release-please-config.json
 ├── commitlint.config.js
-├── icon.svg / locale/      # 插件面板图标与中英文说明
+├── icon.svg / locale/      # 插件面板图标与 8 种语言说明
 └── README.md
 ```
 
@@ -127,10 +128,10 @@ pnpm typecheck    # tsc -p tsconfig.json
 pnpm test         # 运行 Vitest 单元测试
 ```
 
-- 源码为 TypeScript，位于 `src/*.ts`；`pnpm build` 通过 `tsdown`（`tsdown.config.ts`）打包为 `lib/index.js`（Node ESM），无运行时外部依赖。
-- 单元测试为 TypeScript 的 `tests/*.spec.ts`，使用 Vitest 并直接从 `src/index.ts` 导入源码（无需先构建）；配置见 `vitest.config.ts`。
-- 单元测试覆盖 Git Bash 解析、工作目录归一化、执行辅助、官方对齐的参数/schema、提权审批全分支、前台/后台/超时转后台/无 jobs 回退、沙箱拒绝与 runner failure、输出渲染与呈现，以及按 Agent 发布/隐藏/动态变体重注册生命周期（55 项通过）。
-- 另使用 DSH `0.3.0-rc.3` 的真实 `cordis`、`dsh-tools`、`dsh-system-prompt`、`dsh-scope`、`dsh-jobs-local`、`dsh-tool-jobs` 包做过集成冒烟（35 项通过 + 4 项动态 jobs 加载/卸载检查）：真实注册并校验 schema、按 Agent 隐藏 `pwsh` 并保留自定义 `bash`、实际调用本机 Git Bash 执行命令、沙箱拒绝与提权审批、后台 job 执行与输出读取、超时转后台及终止、策略缺失时撤回工具并恢复官方工具。
+- 源码为 TypeScript，位于 `src/*.ts`，内部相对导入使用 `.ts` 后缀；`pnpm build` 通过 `tsdown`（`tsdown.config.ts`）打包为 `lib/index.js`（Node ESM）并生成 sourcemap，再用 `tsc -p tsconfig.types.json` 输出 `lib/types/**/*.d.ts` 与声明 sourcemap；除官方 `@deepseek-ai/*` 运行时包外无额外运行时依赖。
+- 单元测试为 TypeScript 的 `tests/*.spec.ts`，使用 Vitest 并直接从 `src/*.ts` 导入源码（无需先构建）；配置见 `vitest.config.ts`。
+- 测试覆盖 `Config` schema 默认值与校验、Git Bash 解析、工作目录归一化、执行辅助（复用官方包导出）、官方 `defineTool` 对齐的参数/schema、提权审批全分支、前台/后台/超时转后台/无 jobs 回退、沙箱拒绝与 runner failure、输出渲染与呈现，以及按 Agent 发布/隐藏/动态变体重注册生命周期。
+- 集成测试使用真实 `@deepseek-ai/cordis` Context、官方 `SystemPrompt`、`ToolRuntime`、`NativeToolRegistry`、`AgentRegistry`、`LocalJobRegistry`、`LocalSubprocessRuntime`、`SandboxPolicyService` 与 `executeToolFixture`；在 Windows 上会实际调用本机 Git Bash 执行命令，非 Windows 环境自动跳过。
 
 ## 发布流程
 

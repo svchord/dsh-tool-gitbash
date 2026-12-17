@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { HIDDEN_SHELL_TOOLS, mountSessionBash } from '../src/index.ts'
+import { HIDDEN_SHELL_TOOLS } from '../src/constants.ts'
+import { mountSessionBash } from '../src/session-manager.ts'
 
 const DEFINITION = {
   name: 'bash',

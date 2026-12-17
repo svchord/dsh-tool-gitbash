@@ -8,7 +8,7 @@ import {
   isSpawnableFile,
   isWslBashLauncher,
   resolveGitBash,
-} from '../src/index.ts'
+} from '../src/git-bash.ts'
 
 const ENV = {
   SystemRoot: 'C:\\Windows',
