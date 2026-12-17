@@ -38,7 +38,7 @@ dsh-tool-gitbash/
 │   ├── bash-tool.ts        # 官方对齐的 bash 工具：schema、校验、审批、jobs、渲染/呈现
 │   └── session-manager.ts  # 按 Agent 发布工具、动态变体、三层隐藏与生命周期
 ├── lib/index.js            # tsdown 构建产物（Node ESM bundle）
-├── test/                   # node:test 单元测试
+├── tests/                  # Vitest 单元测试（*.spec.ts）
 ├── .github/workflows/      # CI、PR 标题校验、release-please 发布
 ├── .husky/                 # commitlint / pre-push 钩子
 ├── cordis.patch.yml        # bundle 配置补丁（默认配置项）
@@ -124,11 +124,11 @@ pnpm install
 pnpm check        # 类型检查、tsdown 构建并运行全部测试
 pnpm build        # 仅重新构建 lib/index.js
 pnpm typecheck    # tsc -p tsconfig.json
-pnpm test         # 构建后运行 node --test
+pnpm test         # 运行 Vitest 单元测试
 ```
 
 - 源码为 TypeScript，位于 `src/*.ts`；`pnpm build` 通过 `tsdown`（`tsdown.config.ts`）打包为 `lib/index.js`（Node ESM），无运行时外部依赖。
-- 单元测试从构建产物 `lib/index.js` 导入，因此需先执行 `pnpm build`（或直接运行 `pnpm check`）。
+- 单元测试为 TypeScript 的 `tests/*.spec.ts`，使用 Vitest 并直接从 `src/index.ts` 导入源码（无需先构建）；配置见 `vitest.config.ts`。
 - 单元测试覆盖 Git Bash 解析、工作目录归一化、执行辅助、官方对齐的参数/schema、提权审批全分支、前台/后台/超时转后台/无 jobs 回退、沙箱拒绝与 runner failure、输出渲染与呈现，以及按 Agent 发布/隐藏/动态变体重注册生命周期（55 项通过）。
 - 另使用 DSH `0.3.0-rc.3` 的真实 `cordis`、`dsh-tools`、`dsh-system-prompt`、`dsh-scope`、`dsh-jobs-local`、`dsh-tool-jobs` 包做过集成冒烟（35 项通过 + 4 项动态 jobs 加载/卸载检查）：真实注册并校验 schema、按 Agent 隐藏 `pwsh` 并保留自定义 `bash`、实际调用本机 Git Bash 执行命令、沙箱拒绝与提权审批、后台 job 执行与输出读取、超时转后台及终止、策略缺失时撤回工具并恢复官方工具。
 
