@@ -359,11 +359,27 @@ describe('bash tool', () => {
 
   it('buildParameters omits background and escalation keys when absent', () => {
     const schema = buildParameters()
-    assert.equal(schema.description.required, true)
+    assert.equal(schema.description.required, undefined)
     assert.equal(schema.command.required, true)
     assert.equal(schema.run_in_background, undefined)
     assert.equal(schema.sandbox_permissions, undefined)
     assert.equal(schema.justification, undefined)
+  })
+
+  it('keeps description required only in the model-facing schema, like the official tool', async () => {
+    const harness = createHarness({ subprocess: { spawn: () => immediateHandle({ stdout: 'ok\n' }) } })
+    assert.deepEqual(harness.definition.parameters.required, ['description', 'command'])
+    const value = await harness.definition.execute({ command: 'echo ok' }, EXEC)
+    assert.equal(value.kind, 'foreground')
+    assert.deepEqual(value.stdout, { text: 'ok\n', truncated: false })
+    await assert.rejects(
+      harness.definition.execute({ command: 'echo ok', description: '' }, EXEC),
+      error => error instanceof ToolArgsError && error.message === 'invalid arguments: invalid description: expected a non-empty string',
+    )
+    await assert.rejects(
+      harness.definition.execute({ description: 'No command' }, EXEC),
+      error => error instanceof ToolArgsError,
+    )
   })
 
   it('validateBashArgs mirrors official value and argument-group checks', () => {
@@ -975,6 +991,10 @@ describe('bash tool', () => {
     })
     assert.deepEqual(presentBashCall({ description: 'Server', command: 'serve', run_in_background: true }), {
       card: 'generic', title: 'serve', kind: 'execute', rawInput: 'serve', content: [{ type: 'text', text: 'Server' }],
+    })
+    assert.deepEqual(presentBashCall({ command: 'pwd' }), { card: 'terminal', title: 'pwd' })
+    assert.deepEqual(presentBashCall({ command: 'pwd', run_in_background: true }), {
+      card: 'generic', title: 'pwd', kind: 'execute', rawInput: 'pwd',
     })
 
     const ok = presentBashResult({}, { content: [{ type: 'text', text: 'out\n[exit code: 3]' }], value: { kind: 'foreground' } })

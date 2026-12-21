@@ -128,7 +128,6 @@ export function buildParameters({ background = false, promote = false, escalatio
   return {
     description: {
       type: 'string' as const,
-      required: true as const,
       description: 'Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; "git status" → "Show working tree status"; "npm install" → "Install package dependencies".',
     },
     command: {
@@ -184,7 +183,7 @@ function validateCommandArgs(args: Record<string, any>): void {
   if (typeof args.command !== 'string' || args.command.trim().length === 0) {
     throw new ToolArgsError(['invalid command: expected a non-empty string'])
   }
-  if (typeof args.description !== 'string' || args.description.trim().length === 0) {
+  if (args.description !== undefined && (typeof args.description !== 'string' || args.description.trim().length === 0)) {
     throw new ToolArgsError(['invalid description: expected a non-empty string'])
   }
   if (args.timeoutMs !== undefined && (typeof args.timeoutMs !== 'number' || !Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) {
@@ -402,13 +401,13 @@ export function presentBashCall(args: Record<string, any>): ToolCallView {
       title: args.command,
       kind: 'execute',
       rawInput: args.command,
-      content: [{ type: 'text', text: args.description }],
+      ...(args.description !== undefined ? { content: [{ type: 'text', text: args.description }] } : {}),
     }
   }
   return {
     card: 'terminal',
     title: args.command,
-    description: args.description,
+    ...(args.description !== undefined ? { description: args.description } : {}),
     ...(args.workdir !== undefined ? { cwd: args.workdir } : {}),
   }
 }
@@ -672,7 +671,7 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
       }
     }
 
-    return defineTool({
+    const tool = defineTool({
       name: BASH_TOOL_NAME,
       description: bashDescription(),
       parameters: buildParameters({ background, promote, escalation: escalationModes.length > 0 }),
@@ -698,6 +697,8 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
       presentResult: presentBashResult,
       execute,
     })
+    // Keep the model's required fields separate from the schema defineTool uses for execution and replay.
+    return { ...tool, parameters: { ...tool.parameters, required: ['description', 'command'] } }
   }
 
   return { definitionFor }

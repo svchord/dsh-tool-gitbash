@@ -13,6 +13,7 @@
 ### Bug Fixes
 
 * **executor:** keep plain exit codes such as `exit 143` untouched when normalizing Windows exit statuses.
+* **tool:** match the official bash tool's PTC-facing schema split — `description` is required only in the model-facing parameter schema (`required: ['description', 'command']`) and stays optional for execution validation and replay, so nested `run_code` programs calling `tools.bash({ command })` are accepted.
 
 ## [0.2.1](https://github.com/svchord/dsh-tool-gitbash/compare/v0.2.0...v0.2.1) (2026-12-17)
 
