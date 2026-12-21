@@ -22,9 +22,9 @@ import { SANDBOX_MODES } from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
+import type { ConfigValues } from './config.ts'
 import { HIDDEN_SHELL_SECTIONS, HIDDEN_SHELL_TOOLS } from './constants.ts'
 import { errorMessage } from './execution.ts'
-import type { Config } from './index.ts'
 
 interface SessionEntry {
   agent: any
@@ -72,12 +72,33 @@ function agentLabel(agent: any): string {
 }
 
 export interface MountSessionBashOptions {
-  config: Config
+  config: ConfigValues
   definitionFor?: (capabilities: any) => any
   definition?: any
 }
 
-export function mountSessionBash(ctx: Context, { config, definitionFor, definition }: MountSessionBashOptions): void {
+/** Publication state of the bash tool and pwsh mask for one attached agent. */
+export interface SessionBashAgentSnapshot {
+  id: string
+  published: boolean
+  masked: boolean
+  warning: string | null
+}
+
+/** Read-only view of the session manager rendered by the bundle settings card. */
+export interface SessionBashSnapshot {
+  ready: boolean
+  hidePwsh: boolean
+  agents: SessionBashAgentSnapshot[]
+}
+
+/** Live handle returned by {@link mountSessionBash}. */
+export interface SessionBashHandle {
+  /** Capture the current per-agent publication state; never throws. */
+  snapshot(): SessionBashSnapshot
+}
+
+export function mountSessionBash(ctx: Context, { config, definitionFor, definition }: MountSessionBashOptions): SessionBashHandle {
   const makeDefinition = typeof definitionFor === 'function' ? definitionFor : () => definition
   const warn = (message: string): void => {
     try {
@@ -524,4 +545,19 @@ export function mountSessionBash(ctx: Context, { config, definitionFor, definiti
       }
     }
   }, 'dsh-tool-gitbash: session bash layers')
+
+  return {
+    snapshot(): SessionBashSnapshot {
+      const agents: SessionBashAgentSnapshot[] = []
+      for (const entry of entries.values()) {
+        agents.push({
+          id: agentLabel(entry.agent),
+          published: entry.published,
+          masked: entry.masked,
+          warning: entry.lastWarning ?? null,
+        })
+      }
+      return { ready, hidePwsh, agents }
+    },
+  }
 }

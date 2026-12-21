@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git Bash",
-    "description": "Adiciona no Windows uma ferramenta bash local baseada no Git Bash, com jobs em segundo plano, promoção por tempo limite e escalonamento de sandbox no estilo oficial, e oculta as ferramentas oficiais pwsh enquanto estiver disponível."
+    "description": "Adiciona no Windows uma ferramenta bash local baseada no Git Bash, com jobs em segundo plano, promoção por tempo limite e escalonamento de sandbox no estilo oficial, oculta as ferramentas oficiais pwsh enquanto estiver disponível e adiciona um cartão de diagnóstico e configuração à página do plugin."
   }
 }

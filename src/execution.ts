@@ -3,8 +3,10 @@
  * (escalation, sandbox diagnostics, exit markers, spawn failures) is imported
  * from the official DSH packages instead of being copied here.
  */
+import { constants as osConstants } from 'node:os'
 import path from 'node:path'
 import { ENV_OVERRIDES } from '@deepseek-ai/dsh-bash-local'
+import { composeGitBashPath, isDirectory, type GitBashProfile } from './git-bash.ts'
 
 type EnvRecord = Record<string, string | undefined>
 
@@ -42,15 +44,65 @@ export { subprocessSpawnFailure } from '@deepseek-ai/dsh-subprocess'
  * so a non-empty ambient/effective `LC_ALL` is neutralized with an empty value
  * and its encoding intent is carried forward as `LC_CTYPE` (unless the caller
  * or DSH already stated one).
+ *
+ * `PWD` / `OLDPWD` are tombstoned (an explicit `undefined` removes the ambient
+ * entry in the host subprocess service): a Windows-style `PWD` inherited from
+ * the parent survives into Git Bash and makes `pwd` / `cd -` print or use
+ * `C:\...` paths instead of the POSIX working directory.
  */
 export function shellEnvOverrides(ambient: EnvRecord | undefined = process.env, explicit: EnvRecord = {}): EnvRecord {
-  const env: EnvRecord = { ...ENV_OVERRIDES, LC_MESSAGES: 'C', ...explicit }
+  const env: EnvRecord = { ...ENV_OVERRIDES, LC_MESSAGES: 'C', PWD: undefined, OLDPWD: undefined, ...explicit }
   const all = explicit.LC_ALL ?? ambient?.LC_ALL
   if (typeof all === 'string' && all !== '') {
     env.LC_ALL = ''
     if (!(explicit.LC_CTYPE ?? ambient?.LC_CTYPE)) env.LC_CTYPE = all
   }
   return env
+}
+
+/**
+ * Environment overrides for a resolved Git for Windows profile: `MSYSTEM` for
+ * the selected runtime and a PATH owned by that installation (its runtime
+ * directories first, foreign Git/MSYS/Cygwin entries removed). Returns an
+ * empty object when the profile is unknown (for example a shim on PATH).
+ */
+export function gitBashProfileEnv(
+  profile: GitBashProfile | undefined,
+  ambientPath: string | undefined = process.env.PATH ?? process.env.Path,
+  isDir: (dir: string) => boolean = isDirectory,
+): EnvRecord {
+  if (profile === undefined) return {}
+  return { MSYSTEM: profile.msystem, PATH: composeGitBashPath(profile, ambientPath, isDir) }
+}
+
+const SIGNAL_NAMES: ReadonlyMap<number, NodeJS.Signals> = (() => {
+  const names = new Map<number, NodeJS.Signals>()
+  for (const [name, number] of Object.entries(osConstants.signals)) {
+    if (typeof number !== 'number' || number <= 0 || number > 64 || names.has(number)) continue
+    names.set(number, name as NodeJS.Signals)
+  }
+  return names
+})()
+
+/**
+ * Normalize a process outcome for Windows.
+ *
+ * Git Bash (MSYS) encodes death by signal as `signalNumber << 8` in the
+ * Windows exit code (`kill -TERM $$` → 3840 = 15 << 8) while Node reports
+ * `signal: null` on Windows. A normal `exit N` is masked to 0..255, so a
+ * positive multiple of 256 naming a known signal is that encoding. Without
+ * this the result renders `[exit code: 3840]` and a killed job looks
+ * completed.
+ */
+export function normalizeExitOutcome(
+  exitCode: number | null,
+  signal: NodeJS.Signals | string | null,
+  platform: NodeJS.Platform | string = process.platform,
+): { exitCode: number | null; signal: NodeJS.Signals | string | null } {
+  if (platform !== 'win32' || signal !== null) return { exitCode, signal }
+  if (exitCode === null || exitCode <= 0xFF || exitCode % 0x100 !== 0) return { exitCode, signal }
+  const name = SIGNAL_NAMES.get(exitCode >>> 8)
+  return name === undefined ? { exitCode, signal } : { exitCode: null, signal: name }
 }
 
 const ELECTRON_NODE_MODE = 'ELECTRON_RUN_AS_NODE'

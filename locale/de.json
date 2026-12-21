@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git Bash",
-    "description": "Fügt unter Windows ein lokales Git-Bash-Bash-Tool mit Hintergrundjobs, Timeout-Beförderung und Sandbox-Eskalation im offiziellen Stil hinzu und blendet die offiziellen pwsh-Tools aus, solange es verfügbar ist."
+    "description": "Fügt unter Windows ein lokales Git-Bash-Bash-Tool mit Hintergrundjobs, Timeout-Beförderung und Sandbox-Eskalation im offiziellen Stil hinzu, blendet die offiziellen pwsh-Tools aus, solange es verfügbar ist, und ergänzt die Plugin-Seite um eine Diagnose- und Einstellungskarte."
   }
 }

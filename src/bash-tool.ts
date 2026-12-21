@@ -38,7 +38,8 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { BASH_TOOL_NAME } from './constants.ts'
 import { createGitBashExecutor } from './executor.ts'
 import { sameAuthority } from './execution.ts'
-import type { Config } from './index.ts'
+import type { GitBashProfile } from './git-bash.ts'
+import type { ConfigValues } from './config.ts'
 import { sessionWorkdir } from './workdir.ts'
 
 export const BACKGROUND_UNAVAILABLE = 'background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs'
@@ -457,8 +458,8 @@ function hasJobs(jobs: any): boolean {
 }
 
 export interface CreateBashToolOptions {
-  bash: { file: string }
-  config?: Config
+  bash: { file: string; profile?: GitBashProfile | undefined }
+  config?: ConfigValues
 }
 
 /**

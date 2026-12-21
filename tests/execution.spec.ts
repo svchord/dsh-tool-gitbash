@@ -5,6 +5,8 @@ import { classifyRunnerFailure, isRunnerSpawnFailure, matchesSignature as matche
 import {
   adaptElectronRunner,
   collectStream,
+  gitBashProfileEnv,
+  normalizeExitOutcome,
   sameAuthority,
   shellEnvOverrides,
 } from '../src/execution.ts'
@@ -34,6 +36,39 @@ describe('execution helpers', () => {
     const explicit = shellEnvOverrides({}, { LC_ALL: 'ja_JP.UTF-8' })
     assert.equal(explicit.LC_ALL, '')
     assert.equal(explicit.LC_CTYPE, 'ja_JP.UTF-8')
+  })
+
+  it('shellEnvOverrides tombstones inherited PWD/OLDPWD unless explicitly provided', () => {
+    const env = shellEnvOverrides({ PWD: 'C:\\Windows', OLDPWD: 'C:\\' }, {})
+    assert.equal('PWD' in env, true)
+    assert.equal(env.PWD, undefined)
+    assert.equal('OLDPWD' in env, true)
+    assert.equal(env.OLDPWD, undefined)
+
+    const explicit = shellEnvOverrides({ PWD: 'C:\\Windows' }, { PWD: '/explicit', OLDPWD: '/old' })
+    assert.equal(explicit.PWD, '/explicit')
+    assert.equal(explicit.OLDPWD, '/old')
+  })
+
+  it('gitBashProfileEnv sets MSYSTEM and an isolated PATH only for a known profile', () => {
+    const root = 'C:\\Program Files\\Git'
+    const profile = { root, msystem: 'UCRT64' }
+    const dirs = new Set([`${root}\\ucrt64\\bin`, `${root}\\usr\\bin`, `${root}\\cmd`])
+    const env = gitBashProfileEnv(profile, `C:\\Windows\\System32;C:\\msys64\\usr\\bin;${root}\\cmd`, d => dirs.has(d))
+    assert.equal(env.MSYSTEM, 'UCRT64')
+    assert.equal(env.PATH, [`${root}\\ucrt64\\bin`, `${root}\\usr\\bin`, `${root}\\cmd`, 'C:\\Windows\\System32'].join(';'))
+    assert.deepEqual(gitBashProfileEnv(undefined, 'C:\\Windows\\System32', () => false), {})
+  })
+
+  it('normalizeExitOutcome decodes the MSYS signalNumber << 8 exit encoding on win32', () => {
+    assert.deepEqual(normalizeExitOutcome(3840, null, 'win32'), { exitCode: null, signal: 'SIGTERM' })
+    assert.deepEqual(normalizeExitOutcome(2304, null, 'win32'), { exitCode: null, signal: 'SIGKILL' })
+    assert.deepEqual(normalizeExitOutcome(143, null, 'win32'), { exitCode: 143, signal: null })
+    assert.deepEqual(normalizeExitOutcome(3, null, 'win32'), { exitCode: 3, signal: null })
+    assert.deepEqual(normalizeExitOutcome(0, null, 'win32'), { exitCode: 0, signal: null })
+    assert.deepEqual(normalizeExitOutcome(null, null, 'win32'), { exitCode: null, signal: null })
+    assert.deepEqual(normalizeExitOutcome(3840, 'SIGTERM', 'win32'), { exitCode: 3840, signal: 'SIGTERM' })
+    assert.deepEqual(normalizeExitOutcome(3840, null, 'linux'), { exitCode: 3840, signal: null })
   })
 
   it('adaptElectronRunner enables ELECTRON_RUN_AS_NODE when Electron is the runner program', () => {

@@ -85,10 +85,11 @@ if (pkg.dsh?.client) {
     'lib/client.js.map',
     'lib/types/client/index.d.ts',
     'lib/types/client/index.d.ts.map',
-    'README.zh-CN.md',
   ]) {
     if (!packed.has(file)) fail(`client package file missing from tarball: ${file}`)
   }
+  if (typeof pkg.dsh.client.platform !== 'string' || pkg.dsh.client.platform === '') fail('dsh.client.platform is missing')
+  if (!pkg.exports?.['./client']) fail('client package is missing the ./client export')
 }
 
 const forbidden = [...packed].filter((file) =>

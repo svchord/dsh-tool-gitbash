@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git Bash",
-    "description": "Ajoute sur Windows un outil bash local basé sur Git Bash avec les tâches en arrière-plan, la promotion après expiration du délai et l’élévation du bac à sable au style officiel, et masque les outils pwsh officiels tant qu’il est disponible."
+    "description": "Ajoute sur Windows un outil bash local basé sur Git Bash avec les tâches en arrière-plan, la promotion après expiration du délai et l’élévation du bac à sable au style officiel, masque les outils pwsh officiels tant qu’il est disponible et ajoute une carte de diagnostic et de configuration à la page du plugin."
   }
 }

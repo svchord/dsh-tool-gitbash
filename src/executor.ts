@@ -16,8 +16,11 @@ import { clampTimeout, deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import {
   adaptElectronRunner,
   errorMessage,
+  gitBashProfileEnv,
+  normalizeExitOutcome,
   shellEnvOverrides,
 } from './execution.ts'
+import type { GitBashProfile } from './git-bash.ts'
 import {
   DEFAULT_MAX_TIMEOUT_MS,
   DEFAULT_TIMEOUT_MS,
@@ -51,6 +54,7 @@ interface ExecutorContext {
 
 interface GitBashSpec {
   file: string
+  profile?: GitBashProfile | undefined
 }
 
 interface ResolveRequest {
@@ -233,7 +237,8 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
       throw error
     }
 
-    const envInput = { ...shellEnvOverrides(process.env, { ...(spec.env ?? {}), ...(spec.dshEnv ?? {}) }) }
+    const profileEnv = gitBashProfileEnv(bash.profile, process.env.PATH ?? process.env.Path)
+    const envInput = { ...shellEnvOverrides(process.env, { ...profileEnv, ...(spec.env ?? {}), ...(spec.dshEnv ?? {}) }) }
     const adapted = adaptElectronRunner(argv, envInput)
     argv = adapted.argv
     const env = adapted.env
@@ -336,8 +341,9 @@ export function createGitBashExecutor(ctx: ExecutorContext, { bash, config }: Gi
         stderr: observedStderr,
       },
       done: spawned.then((outcome) => {
-        const outcomeExitCode = outcome?.exitCode ?? null
-        const outcomeSignal = outcome?.signal ?? null
+        const normalized = normalizeExitOutcome(outcome?.exitCode ?? null, outcome?.signal ?? null)
+        const outcomeExitCode = normalized.exitCode
+        const outcomeSignal = normalized.signal
         if (proc.status === 'running') {
           proc.status = spawnSignal?.aborted === true || outcomeSignal !== null ? 'killed' : 'completed'
         }

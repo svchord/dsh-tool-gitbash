@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+* **settings:** add a Git Bash diagnostics and settings card to the plugin detail page (`plugins.bundle.config`, `view: 'page'`): a status block whose heading carries the availability tag and a copy button for the full diagnostics JSON (including host capabilities and PATH prefix) and whose body lists label/value rows (`Git Bash path`, `Source`, `MSYSTEM`, `Install root`, and a runtime summary of how many sessions are active with only problem sessions listed individually; when unavailable only `Source` and `Reason` stay visible), a plain probe via Host routes (`/api/dsh-tool-gitbash/diagnostics`, `/api/dsh-tool-gitbash/probe`, only `{ mode: 'plain' }` — no confined probe, since DSH's Windows ACL sandbox cannot run MSYS2/Git Bash), and a configuration form that shows frequent switches inline while folding manual path and timeouts under "Path & timeouts". Host capabilities stay in the diagnostics JSON; the card only shows a plain-language hint next to a control when a missing capability disables it.
+* **config:** declare all configuration fields volatile so the card edits them live; the plugin restarts its own fiber on `loader/volatile-update` and declares `settings.configure({ auto: false })` so no generated settings page is shown.
+* **discovery:** honor `DSH_GIT_BASH_PATH` and `GIT_BASH` when `bashPath` is unset; an invalid explicit path or env var now fails with its own source instead of silently falling back. Check `usr\bin\bash.exe` before `bin\bash.exe` in well-known locations.
+* **runtime:** normalize a `<root>\bin\bash.exe` launcher to `<root>\usr\bin\bash.exe` when the runtime exists, detect `MSYSTEM` (`ucrt64` → `mingw64` → `mingw32`), and compose a Git-profile `PATH` that drops other bash families.
+* **posix:** tombstone `PWD` and `OLDPWD` for child shells and decode MSYS signal exits (`signal << 8`, e.g. `3840` → `SIGTERM`) back to signals while leaving ordinary exit codes alone.
+
+### Bug Fixes
+
+* **executor:** keep plain exit codes such as `exit 143` untouched when normalizing Windows exit statuses.
+
 ## [0.2.1](https://github.com/svchord/dsh-tool-gitbash/compare/v0.2.0...v0.2.1) (2026-12-17)
 
 

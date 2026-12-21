@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git Bash",
-    "description": "在 Windows 上提供基于本地 Git Bash 的 bash 工具，支持官方同款后台 job、超时转后台与沙箱单次提权，并在其可用时隐藏官方 pwsh 等相关工具。"
+    "description": "在 Windows 上提供基于本地 Git Bash 的 bash 工具，支持官方同款后台 job、超时转后台与沙箱单次提权，并在其可用时隐藏官方 pwsh 等相关工具；插件详情页附带诊断与配置卡片。"
   }
 }

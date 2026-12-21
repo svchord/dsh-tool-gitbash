@@ -1,15 +1,18 @@
 # dsh-tool-gitbash — a local Git Bash tool for Windows that replaces the host's
 # pwsh shell tool while it is available and mirrors the official bash tool's
 # background-job and sandbox-escalation behavior. Install this directory as a
-# local bundle in DSH (Plugins > Add plugin).
+# local bundle in DSH (Plugins > Add plugin). Every option below is volatile:
+# it can also be edited live from the Git Bash diagnostics and settings card on
+# the plugin's detail page, and the plugin restarts itself with the new values.
 - insert:
     - id: dsh-tool-gitbash
       name: dsh-tool-gitbash
       config:
-        # Optional: explicit absolute path to a Git Bash executable (for
-        # example 'C:\Program Files\Git\bin\bash.exe'). Omit to auto-detect
-        # Git for Windows from PATH and well-known install locations.
-        # bashPath: 'C:\Program Files\Git\bin\bash.exe'
+        # Optional: explicit absolute path to bash.exe (for example
+        # 'C:\Program Files\Git\usr\bin\bash.exe'; a bin\bash.exe launcher is
+        # normalized to usr\bin\bash.exe). Omit to resolve from
+        # DSH_GIT_BASH_PATH / GIT_BASH, PATH, and well-known install locations.
+        # bashPath: 'C:\Program Files\Git\usr\bin\bash.exe'
         hidePwsh: true
         defaultTimeoutMs: 120000
         maxTimeoutMs: 600000
