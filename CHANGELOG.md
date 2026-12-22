@@ -15,6 +15,13 @@
 * **executor:** keep plain exit codes such as `exit 143` untouched when normalizing Windows exit statuses.
 * **tool:** match the official bash tool's PTC-facing schema split — `description` is required only in the model-facing parameter schema (`required: ['description', 'command']`) and stays optional for execution validation and replay, so nested `run_code` programs calling `tools.bash({ command })` are accepted.
 
+## [0.4.0](https://github.com/svchord/dsh-tool-gitbash/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* **settings:** streamline card config form and probe result ([346aa52](https://github.com/svchord/dsh-tool-gitbash/commit/346aa52a05a1188c26d6b8d9a475ede16dd5fe12b9f0416e5b3875fc3b551fe6))
+
 ## [0.3.0](https://github.com/svchord/dsh-tool-gitbash/compare/v0.2.1...v0.3.0) (2026-12-21)
 
 
