@@ -57,7 +57,7 @@ dsh plugin --profile desktop add .
 - 工具结果、渲染、呈现和错误文案对齐官方实现，包括前台/后台/超时转后台三种结果结构、沙箱拒绝标记、输出截断和 spill 路径。
 - `bash` 可用时隐藏官方 `pwsh`、`pwsh_persistent`、`bash_persistent`，并从模型工具列表、过期调用拦截和系统提示词三层移除；`bash` 不可用时自动恢复官方工具。
 - 审批通过后会再次核对当前策略，防止权限变更后继续使用过期审批。
-- 插件详情页的「Git Bash」卡片（`plugins.bundle.config` 插槽，`view: 'page'`）以紧凑的「状态」块展示解析到的 bash 路径、来源、`MSYSTEM` 与生效会话汇总（异常会话才逐个列出）（完整诊断 JSON 可一键复制，含宿主 `capabilities` 与 `PATH` 前置项）；高频配置以开关直接展示，路径与超时折叠在「路径与超时」内（volatile 字段，保存后插件自行重启生效）；并提供「测试 Git Bash」探针。
+- 插件详情页的「Git Bash」卡片（`plugins.bundle.config` 插槽，`view: 'page'`）以紧凑的「状态」块展示解析到的 bash 路径、来源、`MSYSTEM` 与生效会话汇总（异常会话才逐个列出）（完整诊断 JSON 可一键复制，含宿主 `capabilities` 与 `PATH` 前置项）；配置区依次展示 bash 路径、高频开关（`hidePwsh` 等）与超时字段（volatile 字段，保存后插件自行重启生效）；并提供「测试 Git Bash」探针。
 
 ## 配置项
 
@@ -77,8 +77,8 @@ dsh plugin --profile desktop add .
 卡片注册在官方 `plugins.bundle.config` 插槽（key 为包名 `dsh-tool-gitbash`，`view: 'page'`），由插件管理器渲染在 bundle 详情页描述与配置行之间；插件通过 `settings.configure({ auto: false })` 声明自带配置页，不再生成官方自动配置页。
 
 - **状态**：标题旁是「可用／不可用」状态标签，右侧是「复制诊断」按钮（输出完整诊断快照 JSON，含 `capabilities` 宿主能力字段与 `PATH` 前置项，供排障）。下方以「标签 : 值」逐行陈列：可用时依次为 `Git Bash 路径`（规范化前的原始路径作为附加说明）、`来源`（配置指定、环境变量、`PATH`、常见安装位置）、`MSYSTEM`（未检测到则显示提示）、`安装目录`、`运行状态`；不可用时只显示 `来源` 与 `原因`。`运行状态` 是一句结论：已对多少会话生效、pwsh 是否已隐藏（未挂载时给出错误，宿主缺少会话权限服务时给出提示），只有未生效或有警告的会话才会逐个列出（完整逐会话状态见诊断 JSON）。宿主能力不直接展示，缺失并影响功能时在对应控件旁给出提示。
-- **配置**：`hidePwsh`、`enableRunInBackground`、`promoteOnTimeout` 三个开关直接展示，`bashPath`、`defaultTimeoutMs`、`maxTimeoutMs` 折叠在「路径与超时」中。通过官方 `configForms`（命名空间 `dsh-tool-gitbash`）按 revision 写入 `set` / `unset` 操作；空值表示清除覆盖（超时回落到默认值），保存前校验 Windows 绝对路径、整数毫秒范围（1–2147483647）以及 `maxTimeoutMs >= defaultTimeoutMs`，只读部署下禁用保存并提示。宿主缺少 `jobs` 服务时在「允许后台任务」下方提示该开关不生效。
-- **探针**：只有「测试 Git Bash」一个按钮，以工具相同的 profile 环境（`MSYSTEM`、组合后的 `PATH`、`PWD`/`OLDPWD` 墓碑）和 `subprocess` 直接启动一条短命令并解析 `uname`、`BASH_VERSION`、`MSYSTEM`、`pwd -W`；宿主缺少 `subprocess` 服务时按钮禁用，并在下方提示原因。报告包含退出码/信号/超时、耗时、stdout/stderr 与可复制的 JSON 详情（15 秒超时，可取消）。
+- **配置**：`bashPath` 输入框在最上方，往下依次是 `hidePwsh`、`enableRunInBackground`、`promoteOnTimeout` 三个开关与并排的 `defaultTimeoutMs`、`maxTimeoutMs` 输入项（同属一个配置表单，不用分隔线切开）。通过官方 `configForms`（命名空间 `dsh-tool-gitbash`）按 revision 写入 `set` / `unset` 操作；空值表示清除覆盖（超时回落到默认值），保存前校验 Windows 绝对路径、整数毫秒范围（1–2147483647）以及 `maxTimeoutMs >= defaultTimeoutMs`，只读部署下禁用保存并提示。宿主缺少 `jobs` 服务时在「允许后台任务」下方提示该开关不生效。
+- **探针**：只有「测试 Git Bash」一个按钮，以工具相同的 profile 环境（`MSYSTEM`、组合后的 `PATH`、`PWD`/`OLDPWD` 墓碑）和 `subprocess` 直接启动一条短命令并解析 `uname`、`BASH_VERSION`、`MSYSTEM`、`pwd -W`。卡片结果只列出状态块没有的内容——内核、Bash 版本与工作目录（`MSYSTEM` 状态块已展示，不再重复，复制 JSON 里仍保留），并附 stdout/stderr；宿主缺少 `subprocess` 服务时按钮禁用，并在下方提示原因。报告包含退出码/信号/超时、耗时、stdout/stderr 与可复制的 JSON 详情（15 秒超时，可取消）。
   - 不再提供「在沙箱中测试」：DSH 的 Windows ACL 沙箱（`WRITE_RESTRICTED` + Low 完整性）无法运行 MSYS2/Git Bash（`couldn't create signal pipe`、`SetNamedSecurityInfoW ... grantWrite` 失败等），沙箱探针只会必然失败并误导排查，因此卡片与宿主路由都移除了 confine 模式。
 - **宿主路由**：`GET /api/dsh-tool-gitbash/diagnostics`（快照）与 `POST /api/dsh-tool-gitbash/probe`（请求体只接受 `{ mode: 'plain' }`），通过 `ctx.inject(['connection'])` 与 `connection.fetch.register` 注册；响应带 `Cache-Control: no-store`，非法请求返回 400，非 `application/json` 返回 415。
 

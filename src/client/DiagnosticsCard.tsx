@@ -3,8 +3,8 @@
  * page (`plugins.bundle.config`, `view: 'page'`). Three sections: a compact
  * status summary (resolved Git Bash with its source and MSYSTEM, plus the
  * per-agent runtime state; the full diagnostics JSON is one copy away), the
- * live plugin configuration form (frequent switches first, path and timeouts
- * folded under "Path & timeouts"), and the plain probe. DSH's Windows ACL
+ * live plugin configuration form (bash path first, then the frequent switches
+ * and the timeout fields inline), and the plain probe. DSH's Windows ACL
  * sandbox cannot run MSYS2/Git Bash, so no confined probe is offered. Host
  * capabilities stay in the diagnostics JSON; the card only surfaces a
  * plain-language hint when a missing capability disables a control.
@@ -222,7 +222,6 @@ function ProbeResult({ report, t }: { report: ProbeReport; t: Translate }) {
   const factRows: Array<{ label: MessageKey; value: string | null; mono?: boolean }> = [
     { label: 'probeUname', value: report.uname, mono: true },
     { label: 'probeBashVersion', value: report.bashVersion, mono: true },
-    { label: 'probeMsystem', value: report.msystem, mono: true },
     { label: 'probePwd', value: report.pwd, mono: true },
   ]
   return (
@@ -327,108 +326,107 @@ function ConfigSection({
         if (dirty && editable) void controller.save()
       }}
     >
-      <div className="gbd-toggle-row">
-        <div className="gbd-toggle-text">
-          <span className="gbd-label">{t('hidePwsh')}</span>
-          <p className="gbd-hint">{t('hidePwshHint')}</p>
-        </div>
-        <Switch
-          checked={draft.hidePwsh}
+      <div className="gbd-field">
+        <label className="gbd-label" htmlFor={ids.bashPath}>{t('bashPath')}</label>
+        <Input
+          id={ids.bashPath}
+          className={`gbd-input gbd-mono${bashPathInvalid ? ' gbd-invalid' : ''}`}
+          type="text"
+          spellCheck={false}
+          autoComplete="off"
+          placeholder="C:\\Program Files\\Git\\usr\\bin\\bash.exe"
+          value={draft.bashPath}
           disabled={!editable}
-          label={t('hidePwsh')}
-          onChange={(next) => { controller.setHidePwsh(next) }}
+          aria-invalid={bashPathInvalid ? true : undefined}
+          aria-describedby={ids.bashPathHint}
+          onChange={(event) => { controller.setBashPath(event.target.value) }}
         />
+        <p className="gbd-hint" id={ids.bashPathHint}>{t('bashPathHint')}</p>
       </div>
 
-      <div className="gbd-toggle-row">
-        <div className="gbd-toggle-text">
-          <span className="gbd-label">{t('enableRunInBackground')}</span>
-          <p className="gbd-hint">{t('enableRunInBackgroundHint')}</p>
-          {jobsMissing ? <p className="gbd-hint gbd-hint-warn" role="note">{t('jobsUnavailableHint')}</p> : null}
+      <div className="gbd-fieldset gbd-toggle-group">
+        <div className="gbd-toggle-row">
+          <div className="gbd-toggle-text">
+            <span className="gbd-label">{t('hidePwsh')}</span>
+            <p className="gbd-hint">{t('hidePwshHint')}</p>
+          </div>
+          <Switch
+            checked={draft.hidePwsh}
+            disabled={!editable}
+            label={t('hidePwsh')}
+            onChange={(next) => { controller.setHidePwsh(next) }}
+          />
         </div>
-        <Switch
-          checked={draft.enableRunInBackground}
-          disabled={!editable}
-          label={t('enableRunInBackground')}
-          onChange={(next) => { controller.setEnableRunInBackground(next) }}
-        />
+
+        <div className="gbd-toggle-row">
+          <div className="gbd-toggle-text">
+            <span className="gbd-label">{t('enableRunInBackground')}</span>
+            <p className="gbd-hint">{t('enableRunInBackgroundHint')}</p>
+            {jobsMissing ? <p className="gbd-hint gbd-hint-warn" role="note">{t('jobsUnavailableHint')}</p> : null}
+          </div>
+          <Switch
+            checked={draft.enableRunInBackground}
+            disabled={!editable}
+            label={t('enableRunInBackground')}
+            onChange={(next) => { controller.setEnableRunInBackground(next) }}
+          />
+        </div>
+
+        <div className="gbd-toggle-row">
+          <div className="gbd-toggle-text">
+            <span className="gbd-label">{t('promoteOnTimeout')}</span>
+            <p className="gbd-hint">{t('promoteOnTimeoutHint')}</p>
+          </div>
+          <Switch
+            checked={draft.promoteOnTimeout}
+            disabled={!editable}
+            label={t('promoteOnTimeout')}
+            onChange={(next) => { controller.setPromoteOnTimeout(next) }}
+          />
+        </div>
       </div>
 
-      <div className="gbd-toggle-row">
-        <div className="gbd-toggle-text">
-          <span className="gbd-label">{t('promoteOnTimeout')}</span>
-          <p className="gbd-hint">{t('promoteOnTimeoutHint')}</p>
-        </div>
-        <Switch
-          checked={draft.promoteOnTimeout}
-          disabled={!editable}
-          label={t('promoteOnTimeout')}
-          onChange={(next) => { controller.setPromoteOnTimeout(next) }}
-        />
-      </div>
-
-      <details className="gbd-advanced">
-        <summary className="gbd-advanced-summary">{t('advancedLabel')}</summary>
-        <div className="gbd-advanced-body">
+      <div className="gbd-fieldset">
+        <div className="gbd-grid">
           <div className="gbd-field">
-            <label className="gbd-label" htmlFor={ids.bashPath}>{t('bashPath')}</label>
+            <label className="gbd-label" htmlFor={ids.defaultTimeoutMs}>{t('defaultTimeoutMs')}</label>
             <Input
-              id={ids.bashPath}
-              className={`gbd-input gbd-mono${bashPathInvalid ? ' gbd-invalid' : ''}`}
+              id={ids.defaultTimeoutMs}
+              className={`gbd-input gbd-mono${timeoutInvalid ? ' gbd-invalid' : ''}`}
               type="text"
+              inputMode="numeric"
               spellCheck={false}
               autoComplete="off"
-              placeholder="C:\\Program Files\\Git\\usr\\bin\\bash.exe"
-              value={draft.bashPath}
+              placeholder={String(DEFAULT_CONFIG.defaultTimeoutMs)}
+              value={draft.defaultTimeoutMs}
               disabled={!editable}
-              aria-invalid={bashPathInvalid ? true : undefined}
-              aria-describedby={ids.bashPathHint}
-              onChange={(event) => { controller.setBashPath(event.target.value) }}
+              aria-invalid={timeoutInvalid ? true : undefined}
+              aria-describedby={ids.timeoutHint}
+              onChange={(event) => { controller.setDefaultTimeoutMs(event.target.value) }}
             />
-            <p className="gbd-hint" id={ids.bashPathHint}>{t('bashPathHint')}</p>
           </div>
-
-          <div className="gbd-grid">
-            <div className="gbd-field">
-              <label className="gbd-label" htmlFor={ids.defaultTimeoutMs}>{t('defaultTimeoutMs')}</label>
-              <Input
-                id={ids.defaultTimeoutMs}
-                className={`gbd-input gbd-mono${timeoutInvalid ? ' gbd-invalid' : ''}`}
-                type="text"
-                inputMode="numeric"
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={String(DEFAULT_CONFIG.defaultTimeoutMs)}
-                value={draft.defaultTimeoutMs}
-                disabled={!editable}
-                aria-invalid={timeoutInvalid ? true : undefined}
-                aria-describedby={ids.timeoutHint}
-                onChange={(event) => { controller.setDefaultTimeoutMs(event.target.value) }}
-              />
-            </div>
-            <div className="gbd-field">
-              <label className="gbd-label" htmlFor={ids.maxTimeoutMs}>{t('maxTimeoutMs')}</label>
-              <Input
-                id={ids.maxTimeoutMs}
-                className={`gbd-input gbd-mono${timeoutInvalid ? ' gbd-invalid' : ''}`}
-                type="text"
-                inputMode="numeric"
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={String(DEFAULT_CONFIG.maxTimeoutMs)}
-                value={draft.maxTimeoutMs}
-                disabled={!editable}
-                aria-invalid={timeoutInvalid ? true : undefined}
-                aria-describedby={ids.timeoutHint}
-                onChange={(event) => { controller.setMaxTimeoutMs(event.target.value) }}
-              />
-            </div>
+          <div className="gbd-field">
+            <label className="gbd-label" htmlFor={ids.maxTimeoutMs}>{t('maxTimeoutMs')}</label>
+            <Input
+              id={ids.maxTimeoutMs}
+              className={`gbd-input gbd-mono${timeoutInvalid ? ' gbd-invalid' : ''}`}
+              type="text"
+              inputMode="numeric"
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={String(DEFAULT_CONFIG.maxTimeoutMs)}
+              value={draft.maxTimeoutMs}
+              disabled={!editable}
+              aria-invalid={timeoutInvalid ? true : undefined}
+              aria-describedby={ids.timeoutHint}
+              onChange={(event) => { controller.setMaxTimeoutMs(event.target.value) }}
+            />
           </div>
-          <p className="gbd-hint" id={ids.timeoutHint}>
-            {t('timeoutHint', { value: DEFAULT_CONFIG.defaultTimeoutMs })}
-          </p>
         </div>
-      </details>
+        <p className="gbd-hint" id={ids.timeoutHint}>
+          {t('timeoutHint', { value: DEFAULT_CONFIG.defaultTimeoutMs })}
+        </p>
+      </div>
 
       <FeedbackNote feedback={configFeedback} t={t} />
 

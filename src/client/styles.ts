@@ -269,34 +269,13 @@ export const STYLES = `
   border-color: var(--gbd-danger);
 }
 
-.gbd-advanced {
-  border: 1px solid var(--gbd-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--gbd-text) 2%, transparent);
-}
-
-.gbd-advanced-summary {
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--gbd-text);
-  cursor: pointer;
-  list-style-position: inside;
-}
-
-.gbd-advanced-summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--gbd-accent) 45%, transparent);
-  outline-offset: -2px;
-}
-
-.gbd-advanced-body {
+.gbd-fieldset {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 12px 12px;
 }
+
+.gbd-toggle-group { gap: 16px; }
 
 .gbd-feedback {
   display: flex;
