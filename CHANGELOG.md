@@ -6,6 +6,13 @@
 
 * **settings:** align the probe result header icon with its label.
 
+## [0.4.1](https://github.com/svchord/dsh-tool-gitbash/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **settings:** align probe result header icon with its label ([0823043](https://github.com/svchord/dsh-tool-gitbash/commit/082304330d6ae750b6ef1a3a9d4006ca5f74d4946fefed58562cba32fb89a00b))
+
 ## [0.4.0](https://github.com/svchord/dsh-tool-gitbash/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
