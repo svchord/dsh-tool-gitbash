@@ -414,7 +414,17 @@ export const STYLES = `
   gap: 6px;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 20px;
 }
+
+.gbd-report-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.gbd-report-icon svg { display: block; }
 
 .gbd-report-head[data-ok='true'] { color: var(--gbd-success); }
 .gbd-report-head[data-ok='false'] { color: var(--gbd-danger); }

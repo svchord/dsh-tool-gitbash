@@ -227,7 +227,7 @@ function ProbeResult({ report, t }: { report: ProbeReport; t: Translate }) {
   return (
     <div className="gbd-report" data-ok={report.ok ? 'true' : 'false'}>
       <div className="gbd-report-head" data-ok={report.ok ? 'true' : 'false'}>
-        <span aria-hidden="true">
+        <span className="gbd-report-icon" aria-hidden="true">
           {report.ok
             ? <IconCheckCircleFillRegular size={15} />
             : <IconWarningTriangleOutlineRegular size={15} />}
