@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Bug Fixes
-
-* **settings:** align the probe result header icon with its label.
-
 ## [0.4.1](https://github.com/svchord/dsh-tool-gitbash/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
