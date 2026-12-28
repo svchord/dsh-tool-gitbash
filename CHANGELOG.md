@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/svchord/dsh-tool-gitbash/compare/v0.4.1...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* support DSH 0.4.0-rc.1 ([93ac59c](https://github.com/svchord/dsh-tool-gitbash/commit/93ac59c5b0e68ba7b9e6330ceceb2af34e764b21f203425a67c54e1fdccad6f1))
+
 ## [0.4.1](https://github.com/svchord/dsh-tool-gitbash/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
