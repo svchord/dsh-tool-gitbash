@@ -20,7 +20,7 @@ import * as ToolJobs from '@deepseek-ai/dsh-tool-jobs'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import { MemorySessionDataService, createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createLiveSession, provideWorkingDirectoryFixture, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as GitBash from '../src/index.ts'
 import {
   DIAGNOSTICS_ROUTE,
@@ -62,7 +62,7 @@ async function registerAgent(ctx: Context, id: SessionId): Promise<Agent> {
     inject: () => {},
     session,
   } as unknown as Agent
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return agent
 }
 
@@ -218,5 +218,41 @@ describe('dsh-tool-gitbash plugin integration', () => {
     const afterRestartReply = await afterRestart.json() as DiagnosticsReply<DiagnosticsSnapshot>
     expect(afterRestartReply.ok).toBe(true)
     if (afterRestartReply.ok) expect(afterRestartReply.value.runtime.mounted).toBe(true)
+  })
+
+  it.skipIf(process.platform !== 'win32')('keeps a foreground bash job out of the roster until timeout promotion (DSH 0.4)', async () => {
+    const ctx = await createContext()
+    const jobs = (ctx as any).jobs
+    // DSH 0.3 registries have no `attached`/`detach`; the unit suite covers that fallback.
+    if (typeof jobs?.detach !== 'function') return
+    const agent = await registerAgent(ctx, brandString<SessionId>('gitbash-plugin-attached'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const pending = executeToolFixture(ctx, {
+      signal: new AbortController().signal,
+      callId: brandString<ToolCallId>('call-attached'),
+      name: 'bash',
+      arguments: { description: 'Sleep in foreground', command: 'sleep 3', timeoutMs: 400 },
+      agent,
+    })
+    let during: any[] = []
+    const deadline = Date.now() + 300
+    while (Date.now() < deadline) {
+      during = jobs.list(agent.id)
+      if (during.length > 0) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    // Registered, but attached: invisible to the roster / job_list filter.
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.every((job: any) => job.attached === true)).toBe(true)
+    expect(during.filter((job: any) => !job.attached)).toHaveLength(0)
+
+    const result = await pending
+    const text = resultText(result)
+    expect(text).toMatch(/moved to background job \S+/)
+    const promoted = jobs.list(agent.id).find((job: any) => !job.attached)
+    expect(promoted).toBeDefined()
+    expect(during[0].id).toBe(promoted.id)
+    jobs.kill(promoted.id, agent.id, 'test cleanup')
+    await jobs.wait(promoted.id, 1500, agent.id)
   })
 })

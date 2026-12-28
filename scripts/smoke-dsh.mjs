@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const root = process.cwd()
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-const dshVersion = process.env.DSH_VERSION || '0.3.0-rc.3'
+const dshVersion = process.env.DSH_VERSION || '0.4.0-rc.1'
 const tmp = mkdtempSync(join(tmpdir(), `${pkg.name}-smoke-`))
 const dshHome = join(tmp, 'home')
 mkdirSync(dshHome, { recursive: true })
@@ -54,7 +54,13 @@ try {
   const packArgs = ['pack', '--ignore-scripts', '--json', '--pack-destination', tmp]
   const pack = run('npm', packArgs)
   if (pack.status !== 0) fail(`npm pack failed: ${pack.stderr || pack.stdout || pack.error}`)
-  const packed = join(tmp, JSON.parse(pack.stdout.slice(pack.stdout.indexOf('['), pack.stdout.lastIndexOf(']') + 1))[0].filename)
+  const packOutput = (pack.stdout || '').trim()
+  // npm 10 emits an array; npm 11+ emits an object keyed by package name.
+  const packJsonStart = Math.min(...[packOutput.indexOf('['), packOutput.indexOf('{')].filter((index) => index >= 0))
+  if (packJsonStart < 0 || Number.isNaN(packJsonStart)) fail(`npm pack produced no JSON output: ${packOutput.slice(-2000)}`)
+  const packParsed = JSON.parse(packOutput.slice(packJsonStart))
+  const packInfo = Array.isArray(packParsed) ? packParsed[0] : Object.values(packParsed)[0]
+  const packed = join(tmp, packInfo.filename)
 
   const install = runDsh(['plugin', '--profile', 'smoke', 'add', packed])
   if (install.status !== 0) fail('dsh plugin add failed', install)

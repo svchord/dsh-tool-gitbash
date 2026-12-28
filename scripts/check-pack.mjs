@@ -33,10 +33,13 @@ if (process.platform === 'win32') {
 if (result.status !== 0) fail(`npm pack --dry-run failed: ${result.stderr || result.stdout || result.error}`)
 const output = result.stdout
 if (!output) fail('npm pack --dry-run produced no output')
-const jsonStart = output.indexOf('[')
-const jsonEnd = output.lastIndexOf(']')
-if (jsonStart < 0 || jsonEnd < jsonStart) fail('could not parse npm pack JSON output')
-const packed = new Set(JSON.parse(output.slice(jsonStart, jsonEnd + 1))[0].files.map((f) => f.path))
+const trimmed = output.trim()
+// npm 10 emits an array; npm 11+ emits an object keyed by package name.
+const jsonStart = Math.min(...[trimmed.indexOf('['), trimmed.indexOf('{')].filter((index) => index >= 0))
+if (jsonStart < 0 || Number.isNaN(jsonStart)) fail('could not parse npm pack JSON output')
+const parsed = JSON.parse(trimmed.slice(jsonStart))
+const packInfo = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0]
+const packed = new Set(packInfo.files.map((f) => f.path))
 
 function collectExportTargets(value, targets) {
   if (typeof value === 'string') {

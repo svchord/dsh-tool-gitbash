@@ -107,6 +107,7 @@ class FakeJobs {
   constructor() {
     this.records = new Map()
     this.all = []
+    this.detached = []
     this.seq = 0
     this.startError = undefined
   }
@@ -121,6 +122,7 @@ class FakeJobs {
     const record = {
       id,
       spec,
+      attached: spec.attached === true,
       status: 'running',
       detail: undefined,
       exitCode: undefined,
@@ -184,6 +186,7 @@ class FakeJobs {
   view(record) {
     return {
       ...record.job,
+      ...(record.attached ? { attached: true } : {}),
       owner: record.spec.owner,
       output: { ...record.job.output, spillPaths: [...(record.job.output.spillPaths ?? [])] },
     }
@@ -237,6 +240,14 @@ class FakeJobs {
 
   remove(id) {
     this.records.delete(id)
+  }
+
+  detach(id) {
+    const record = this.records.get(id)
+    if (record === undefined) throw new Error('job not found')
+    if (!record.attached) return
+    record.attached = false
+    this.detached.push(id)
   }
 
   list(owner) {
@@ -603,6 +614,7 @@ describe('bash tool', () => {
       assert.match(value.jobId, /^bash-/)
       const record = jobs.all[0]
       assert.equal(record.spec.kind, 'bash')
+      assert.equal(record.spec.attached, undefined)
       assert.equal(record.spec.label, 'echo bg')
       assert.equal(record.spec.owner, 'agent-1')
       assert.deepEqual(record.spec.toolCall, { callId: 'call-1', rootCallId: 'root-1' })
@@ -633,16 +645,26 @@ describe('bash tool', () => {
     }
     const harness = createHarness({ jobs, subprocess })
     try {
-      const value = await harness.definition.execute({
+      const pending = harness.definition.execute({
         description: 'Long build',
         command: 'build --watch',
         timeoutMs: 40,
       }, EXEC)
+      await sleep(10)
+      // While the foreground call is waiting the job is attached: hidden
+      // from the UI roster and job_list until the timeout promotes it.
+      assert.equal(jobs.all[0].spec.attached, true)
+      assert.equal(jobs.all[0].attached, true)
+      assert.deepEqual(jobs.detached, [])
+      assert.equal(jobs.get(jobs.all[0].id, 'agent-1')?.attached, true)
+      const value = await pending
       assert.equal(value.kind, 'promoted')
       assert.equal(value.cwd, WORKSPACE)
       assert.equal(value.timeoutMs, 40)
       assert.match(value.jobId, /^bash-/)
       assert.equal(value.output, 'partial\n')
+      assert.deepEqual(jobs.detached, [value.jobId])
+      assert.equal(jobs.get(value.jobId, 'agent-1')?.attached, undefined)
       const rendered = harness.definition.output.render({}, value)[0].text
       assert.equal(rendered, `partial\n[still running after 40ms; moved to background job ${value.jobId}]`)
       jobs.kill(value.jobId, 'agent-1', 'test cleanup')
@@ -659,8 +681,39 @@ describe('bash tool', () => {
     const value = await harness.definition.execute({ description: 'Quick', command: 'echo done' }, EXEC)
     assert.equal(value.kind, 'foreground')
     assert.equal(value.stdout.text, 'done\n')
+    assert.equal(jobs.all[0].spec.attached, true)
+    assert.deepEqual(jobs.detached, [])
     assert.equal(jobs.records.size, 0)
     jobs.clear()
+  })
+
+  it('a 0.3 registry without detach never marks foreground jobs attached or calls detach', async () => {
+    const jobs = new FakeJobs()
+    ;(jobs as any).detach = undefined
+    let controller
+    const subprocess = {
+      spawn(spec) {
+        controller = delayedHandle({ stdout: 'partial\n' })
+        attachAbort(spec, controller)
+        return controller.handle
+      },
+    }
+    const harness = createHarness({ jobs, subprocess })
+    try {
+      const value = await harness.definition.execute({
+        description: 'Long build',
+        command: 'build --watch',
+        timeoutMs: 40,
+      }, EXEC)
+      assert.equal(value.kind, 'promoted')
+      assert.equal(jobs.all[0].spec.attached, undefined)
+      assert.equal(jobs.all[0].attached, false)
+      assert.deepEqual(jobs.detached, [])
+      jobs.kill(value.jobId, 'agent-1', 'test cleanup')
+      await jobs.wait(value.jobId, 500, 'agent-1')
+    } finally {
+      jobs.clear()
+    }
   })
 
   it('promoteOnTimeout false keeps foreground timeout kill even when jobs exist', async () => {

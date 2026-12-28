@@ -58,5 +58,5 @@ jobs:
       - run: pnpm run check
       - run: pnpm run lint:pack
       - run: pnpm run check:pack
-      - run: npm install --global @deepseek-ai/dsh@0.3.0-rc.3
+      - run: npm install --global @deepseek-ai/dsh@0.4.0-rc.1
       - run: pnpm run smoke:dsh

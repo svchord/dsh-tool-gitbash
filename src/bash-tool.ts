@@ -494,13 +494,20 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
       })
     }
 
-    const startJob = (registry: any, args: Record<string, any>, exec: any, spec: any) => {
+    // DSH 0.4 added `attached`: a foreground job registered this way stays out
+    // of the background roster and `job_list` until `detach()` promotes it on
+    // timeout. Older registries lack `detach` and ignore the flag, so only
+    // mark jobs attached when the registry can actually promote them.
+    const canDetach = (registry: any): boolean => typeof registry.detach === 'function'
+
+    const startJob = (registry: any, args: Record<string, any>, exec: any, spec: any, attached = false) => {
       let proc: any
       let stopped: unknown
       let hooks: any
       return {
         id: registry.start({
           ...jobIdentity(args, exec),
+          ...(attached && canDetach(registry) ? { attached: true } : {}),
           output: processSources(() => proc),
           run: () => {
             const job = processJob(async (signal) => {
@@ -526,10 +533,19 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
     const waitOnJob = async (registry: any, attached: any, exec: any, spec: any) => {
       const owner = exec.agent?.id
       const timeoutMs = spec.timeoutMs
+      /**
+       * Stop the job on this call's own account and stay on it until it
+       * settles, so no completion notice follows a result this call already
+       * carries; the record then leaves with the call, as the model never saw
+       * the id. If it is still alive when the wait expires, detach it into
+       * the background roster so it stays visible alongside any later
+       * completion notice (DSH 0.4; older registries have no `detach`).
+       */
       const stop = async (reason: string) => {
         registry.kill(attached.id, owner, reason)
         const settled = await registry.wait(attached.id, timeoutMs, owner)
         if (settled.status !== 'running' && settled.status !== 'stopping') registry.remove(attached.id, owner)
+        else if (canDetach(registry)) registry.detach(attached.id, owner)
         return settled
       }
       let view: any
@@ -555,6 +571,9 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
         }
       }
       if (view.status === 'running' || view.status === 'stopping') {
+        // The wait timed out: promote the attached job into the background
+        // roster so it becomes visible to the UI and `job_list` only now.
+        if (canDetach(registry)) registry.detach(attached.id, owner)
         const read = registry.read(attached.id, owner)
         return {
           kind: 'promoted' as const,
@@ -650,7 +669,10 @@ export function createBashTool(ctx: Context, { bash, config = {} }: CreateBashTo
         const spec = executor.resolve({ ...request, onExpiry: 'none' })
         let attached: any
         try {
-          attached = startJob(jobs, args, exec, spec)
+          // A foreground call registers an attached job the tool waits on,
+          // staying out of the background roster until the timeout promotes
+          // (detaches) it.
+          attached = startJob(jobs, args, exec, spec, true)
         } catch (error) {
           ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
         }

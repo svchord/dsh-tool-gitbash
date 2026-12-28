@@ -13,7 +13,7 @@
 前置条件：
 
 - Windows 系统
-- DeepSeek Harness `^0.3.0-rc.3`
+- DeepSeek Harness `^0.4.0-rc.1`
 - 已安装 Git for Windows（提供 MSYS `bash.exe`）
 
 从 npm 安装（推荐）：
@@ -54,6 +54,7 @@ dsh plugin --profile desktop add .
 - 为解析到的 Git for Windows 安装生成运行配置：探测 `ucrt64` → `mingw64` → `mingw32` 得出 `MSYSTEM`，把该运行时目录、`usr\bin`、`cmd` 放到 `PATH` 最前，并剔除同一安装根下的其它条目及其它 bash 家族（MSYS2/Cygwin/另一个 Git），避免 `bin\bash.exe` 启动器重置环境。
 - Windows POSIX 语义修补：为子进程建立 `PWD` / `OLDPWD` 墓碑，避免继承 Windows 形式路径导致 `pwd` 混用分隔符或泄漏旧目录；把 MSYS 的信号退出状态（`signal << 8`，如 `3840` → `SIGTERM`）解码回信号，普通退出码（如 `exit 143`）保持原样。
 - 根据宿主能力动态生成工具定义：始终提供 `description`、`command`、`timeoutMs`、`workdir`；宿主提供 jobs 服务时支持 `run_in_background` 和超时转后台；宿主提供 `sandbox.confine` 时支持 `sandbox_permissions` 与 `justification` 提权审批。
+- 前台调用在 jobs 注册表支持时以 `attached` 方式登记，超时转后台（`detach`）之前不会出现在后台任务列表和 `job_list` 中，与官方 `dsh-tool-bash` 0.4 的行为一致；旧版注册表没有 `detach` 时自动退回普通登记。
 - 工具结果、渲染、呈现和错误文案对齐官方实现，包括前台/后台/超时转后台三种结果结构、沙箱拒绝标记、输出截断和 spill 路径。
 - `bash` 可用时隐藏官方 `pwsh`、`pwsh_persistent`、`bash_persistent`，并从模型工具列表、过期调用拦截和系统提示词三层移除；`bash` 不可用时自动恢复官方工具。
 - 审批通过后会再次核对当前策略，防止权限变更后继续使用过期审批。

@@ -79,7 +79,7 @@ jobs:
         if: ${{ steps.release.outputs.release_created }}
       - run: pnpm run check:pack
         if: ${{ steps.release.outputs.release_created }}
-      - run: npm install --global @deepseek-ai/dsh@0.3.0-rc.3
+      - run: npm install --global @deepseek-ai/dsh@0.4.0-rc.1
         if: ${{ steps.release.outputs.release_created }}
       - run: pnpm run smoke:dsh
         if: ${{ steps.release.outputs.release_created }}
